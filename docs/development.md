@@ -222,9 +222,11 @@ If `.env` sets `ASA_ENVIRONMENT` to `staging` or `prod`, it must also set
 
 ## CI
 
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pushes to
-any branch except `main`, on pull requests, and when called by the release
-workflow. Actions are pinned to commit SHAs. Jobs:
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull
+requests (once per push to the PR, against the merge result), when called by
+the release workflow, and on demand (`workflow_dispatch`: Actions tab, or
+`gh workflow run CI --ref <branch>`). Branch pushes without a PR don't trigger
+it. Actions are pinned to commit SHAs. Jobs:
 
 1. **Lint & Test** — `make install-dev` (fails on a stale lockfile),
    `make format-check`, `make lint`, `make test` (coverage gate).

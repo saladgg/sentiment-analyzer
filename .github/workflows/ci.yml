@@ -1,12 +1,14 @@
 name: CI
 
-# main is covered by release.yml, which calls this workflow as a gate
-# before releasing, so it is excluded here to avoid running twice.
+# Runs once per pull request (against the merge result). There is no
+# branch `push` trigger: with one, every push to a branch with an open PR
+# ran the whole workflow twice. main is covered by release.yml, which calls
+# this workflow as a gate before releasing. Use workflow_dispatch to run it
+# on a branch without a PR.
 on:
-  push:
-    branches-ignore: [main]
   pull_request:
   workflow_call:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
