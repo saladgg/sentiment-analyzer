@@ -11,7 +11,7 @@ import itertools
 import pytest
 from fastapi.testclient import TestClient
 
-from sentiment_analyzer.rag.chunking import chunk_text
+from sentiment_analyzer.rag.chunking import _split_units, _tail_words, chunk_text
 from sentiment_analyzer.rag.context_enrichment import RAGContextEnricher
 from sentiment_analyzer.rag.models import RAGChunk, RAGResult
 from sentiment_analyzer.rag.vector_store import VectorStore
@@ -169,3 +169,14 @@ class TestRAGEndpoints:
     )
     def test_retrieve_validation(self, rag_client, payload):
         assert rag_client.post(f"{API}/rag/retrieve", json=payload).status_code == 422
+
+
+class TestChunkingEdgeCases:
+    def test_long_word_after_short_word_flushes_the_short_one(self):
+        assert _split_units("ab " + "x" * 25, chunk_size=10) == ["ab", "x" * 10, "x" * 10, "x" * 5]
+
+    def test_word_twice_the_chunk_size_splits_evenly(self):
+        assert _split_units("y" * 20, chunk_size=10) == ["y" * 10, "y" * 10]
+
+    def test_tail_words_when_everything_fits(self):
+        assert _tail_words("a b", max_chars=10) == "a b"

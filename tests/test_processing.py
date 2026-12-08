@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -96,3 +97,16 @@ class TestValidateRecord:
     def test_text_fields_must_have_content(self):
         assert not validate_record({"id": "7", "comment": ""}, ["comment"])
         assert validate_record({"id": "7", "comment": "ok"}, ["comment"])
+
+
+class TestCoverageEdgeCases:
+    def test_field_that_is_always_missing_is_not_detected(self):
+        records: list[dict[str, Any]] = [
+            {"empty": None, "comment": "the delivery was quick and the staff were friendly"},
+            {"empty": "", "comment": "the package arrived damaged and nobody replied"},
+        ]
+        assert "empty" not in detect_text_fields(records)
+
+    def test_array_values_are_not_missing(self):
+        # pd.isna returns an array here; its truth value is ambiguous.
+        assert is_missing(np.array([1.0, float("nan")])) is False

@@ -90,8 +90,13 @@ pytest is configured in [`pyproject.toml`](../pyproject.toml) under
 
 - Tests are discovered under `tests/`; `asyncio_mode = "auto"`.
 - Coverage (with branch coverage) is measured on `sentiment_analyzer`. The run
-  fails if total coverage is below **90%** (`[tool.coverage.report]
-  fail_under`).
+  fails if total coverage is below **100%** (`[tool.coverage.report]
+  fail_under`), so every new line and branch needs a test.
+- `exclude_also` in the same section skips only lines that can't run by
+  design: `raise NotImplementedError` in abstract methods and
+  `if __name__ == "__main__":` guards. Don't add `# pragma: no cover` to
+  skip code that is merely hard to reach; test it, or remove it if it is
+  dead.
 - A known chromadb deprecation warning is filtered.
 
 The suite runs offline. [`tests/conftest.py`](../tests/conftest.py) provides:

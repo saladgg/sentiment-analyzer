@@ -22,7 +22,8 @@ Run `make help` for every target.
 1. Branch from `main`. Releases are cut from every push to `main`, so work
    happens on branches and lands through pull requests.
 2. Keep changes covered by tests. The suite runs offline (models and LLM
-   calls are stubbed in `tests/conftest.py`) and fails under 90% coverage.
+   calls are stubbed in `tests/conftest.py`) and fails below 100% line and
+   branch coverage. Cover new code with tests; don't exclude it.
 3. Before pushing, run what CI runs:
 
    ```bash

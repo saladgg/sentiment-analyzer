@@ -41,8 +41,9 @@ def _split_units(text: str, chunk_size: int) -> list[str]:
                     current = word
                 else:
                     current = candidate
-            if current:
-                units.append(current)
+            # Never empty: paragraphs are whitespace-normalized above, so the
+            # last word always leaves 1..chunk_size characters in ``current``.
+            units.append(current)
     return units
 
 

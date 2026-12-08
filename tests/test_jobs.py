@@ -5,13 +5,14 @@ from __future__ import annotations
 import io
 import threading
 import time
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from sentiment_analyzer.sentiment.rule_based import RuleBasedSentimentEngine
-from sentiment_analyzer.services.jobs import RESTART_REASON
+from sentiment_analyzer.services.jobs import RESTART_REASON, JobManager
 from sentiment_analyzer.storage.runs import RunStore
 
 API = "/api/v1"
@@ -250,3 +251,32 @@ class TestRecovery:
         store.create_job("j", engine="x", source_type="json", records_total=1, client_id=None)
         with pytest.raises(ValueError):
             store.update_job("j", engine="other")
+
+
+class TestShutdown:
+    def test_reports_jobs_still_running_after_the_timeout(self, make_settings, tmp_db_path):
+        started, release = threading.Event(), threading.Event()
+
+        def _run_prepared(prepared, **kwargs):
+            started.set()
+            assert release.wait(10)
+            return {"run_id": "r1"}
+
+        service: Any = SimpleNamespace(enricher=None, run_prepared=_run_prepared)
+        prepared: Any = SimpleNamespace(
+            engine_name="rule_based", source_type="text", raw_records=[{}]
+        )
+        store = RunStore(tmp_db_path)
+        # No metrics: the manager must work without a Prometheus registry.
+        manager = JobManager(make_settings(job_shutdown_timeout=0), service, store)
+        job = manager.submit(prepared, use_rag=None, granularity="day", client_id=None)
+        assert started.wait(5)
+        try:
+            assert manager.shutdown() is False
+        finally:
+            release.set()
+        deadline = time.monotonic() + 5
+        while manager.get(job["job_id"])["status"] != "completed":
+            assert time.monotonic() < deadline
+            time.sleep(0.01)
+        store.close()

@@ -14,6 +14,7 @@ from sentiment_analyzer.core.errors import (
 from sentiment_analyzer.rag.context_enrichment import RAGContextEnricher
 from sentiment_analyzer.rag.vector_store import VectorStore
 from sentiment_analyzer.sentiment.registry import EngineRegistry
+from sentiment_analyzer.sentiment.rule_based import RuleBasedSentimentEngine
 from sentiment_analyzer.services.analysis_service import AnalysisService, fingerprint
 from sentiment_analyzer.storage.runs import RunStore
 
@@ -182,3 +183,27 @@ class TestLLMUsage:
             progress=lambda done, total: calls.append((done, total)),
         )
         assert calls == [(0, 5), (2, 5), (4, 5), (5, 5)]
+
+
+class TestEdgeCases:
+    def test_check_record_limits_enforces_the_total_limit(self, make_service):
+        with pytest.raises(InputTooLargeError, match="ASA_MAX_RECORDS"):
+            make_service(max_records=2).check_record_limits(3, "rule_based", background=False)
+
+    def test_failed_field_is_left_out_of_contributions(self, make_service, monkeypatch):
+        original = RuleBasedSentimentEngine.analyze
+
+        def _analyze(self, text, context=None):
+            if text == "boom":
+                raise RuntimeError("field failed")
+            return original(self, text, context)
+
+        monkeypatch.setattr(RuleBasedSentimentEngine, "analyze", _analyze)
+        result = make_service().run(
+            data=[{"a": "boom", "b": "great product"}],
+            source_type="json",
+            text_fields=["a", "b"],
+        )
+        record = result["records"][0]
+        assert record["error"] is None
+        assert set(record["contributing_fields"]) == {"b"}

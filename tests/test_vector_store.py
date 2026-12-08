@@ -75,3 +75,10 @@ class TestVectorStore:
             [sys.executable, "-c", script], capture_output=True, text=True, check=True
         )
         assert out.stdout.strip().splitlines()[-1] == "1"
+
+
+class TestDefaultEmbedder:
+    def test_builds_without_an_explicit_embedding_function(self, tmp_vector_path):
+        # Chroma's default ONNX embedder downloads lazily, on first use only.
+        store = VectorStore(tmp_vector_path)
+        assert store.collection.name == COLLECTION_NAME

@@ -8,10 +8,22 @@ DuckDB + Chroma, RAG disabled, no auth) unless it builds its own.
 from __future__ import annotations
 
 import io
+from importlib.metadata import PackageNotFoundError
+from types import SimpleNamespace
+from typing import Any
 
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from starlette.requests import Request
+
+from sentiment_analyzer.api.deps import read_upload
+from sentiment_analyzer.core import version as version_module
+from sentiment_analyzer.core.errors import InputTooLargeError, _envelope
+from sentiment_analyzer.core.middleware import BodySizeLimitMiddleware
+from sentiment_analyzer.sentiment.rule_based import RuleBasedSentimentEngine
+from sentiment_analyzer.services.jobs import JobManager
+from sentiment_analyzer.storage.runs import RunStore
 
 API = "/api/v1"
 
@@ -431,9 +443,11 @@ class TestRagABTest:
         assert body["comparison"]["comparison"]["records_compared"] == 2
         assert body["comparison"]["comparison"]["label_changes"] >= 1
 
-    def test_ab_test_rejects_engines_that_ignore_context(self, client, analyze_payload):
-        response = client.post(f"{API}/runs/ab", json=analyze_payload)
+    def test_ab_test_rejects_engines_that_ignore_context(self, make_app, analyze_payload):
+        with TestClient(make_app(rag_enabled=True)) as c:
+            response = c.post(f"{API}/runs/ab", json=analyze_payload)
         assert response.status_code == 422
+        assert "ignores RAG context" in response.json()["detail"]
 
     def test_ab_test_requires_rag_enabled(self, client, fake_llm):
         response = client.post(
@@ -632,3 +646,123 @@ class TestPlatform:
         )
         assert response.headers["access-control-allow-origin"] == "http://localhost:8501"
         assert "access-control-allow-credentials" not in response.headers
+
+
+class TestReadUpload:
+    def test_declared_size_over_limit_is_refused_unread(self):
+        upload: Any = SimpleNamespace(size=10, file=io.BytesIO(b"x" * 10))
+        with pytest.raises(InputTooLargeError):
+            read_upload(upload, max_bytes=5)
+        assert upload.file.tell() == 0
+
+    def test_undeclared_size_is_bounded_while_reading(self):
+        upload: Any = SimpleNamespace(size=None, file=io.BytesIO(b"x" * 10))
+        with pytest.raises(InputTooLargeError):
+            read_upload(upload, max_bytes=5)
+
+    def test_within_limit(self):
+        upload: Any = SimpleNamespace(size=None, file=io.BytesIO(b"abc"))
+        assert read_upload(upload, max_bytes=5) == b"abc"
+
+
+class TestStreamedBodyLimit:
+    """Chunked bodies without Content-Length are counted as they arrive."""
+
+    @staticmethod
+    def _receiver(messages: list[dict[str, Any]]):
+        queue = list(messages)
+
+        async def receive() -> dict[str, Any]:
+            return queue.pop(0)
+
+        return receive
+
+    @staticmethod
+    def _sender(sent: list[dict[str, Any]]):
+        async def send(message: dict[str, Any]) -> None:
+            sent.append(message)
+
+        return send
+
+    @staticmethod
+    async def _read_body(receive) -> None:
+        while True:
+            message = await receive()
+            if message["type"] != "http.request" or not message.get("more_body"):
+                return
+
+    async def test_oversized_stream_gets_413(self):
+        async def app(scope, receive, send):
+            await self._read_body(receive)
+            raise AssertionError("the body limit should have stopped the read")
+
+        chunk = {"type": "http.request", "body": b"abcd", "more_body": True}
+        sent: list[dict[str, Any]] = []
+        middleware = BodySizeLimitMiddleware(app, max_bytes=5)
+        scope = {"type": "http", "path": "/api/v1/analyze", "headers": []}
+        await middleware(scope, self._receiver([chunk, chunk]), self._sender(sent))
+        assert sent[0]["type"] == "http.response.start"
+        assert sent[0]["status"] == 413
+
+    async def test_limit_hit_after_response_started_sends_nothing_more(self):
+        async def app(scope, receive, send):
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await self._read_body(receive)
+
+        chunk = {"type": "http.request", "body": b"abcd", "more_body": True}
+        sent: list[dict[str, Any]] = []
+        middleware = BodySizeLimitMiddleware(app, max_bytes=5)
+        scope = {"type": "http", "path": "/", "headers": []}
+        await middleware(scope, self._receiver([chunk, chunk]), self._sender(sent))
+        assert [m["status"] for m in sent] == [200]
+
+    async def test_non_body_messages_pass_through(self):
+        seen: list[str] = []
+
+        async def app(scope, receive, send):
+            seen.append((await receive())["type"])
+
+        middleware = BodySizeLimitMiddleware(app, max_bytes=5)
+        scope = {"type": "http", "path": "/", "headers": []}
+        await middleware(scope, self._receiver([{"type": "http.disconnect"}]), self._sender([]))
+        assert seen == ["http.disconnect"]
+
+
+class TestErrorEnvelope:
+    def test_without_request_id_no_header_is_set(self):
+        request = Request({"type": "http", "method": "GET", "path": "/", "headers": []})
+        response = _envelope(request, 500, "boom", "internal_error")
+        assert response.status_code == 500
+        assert "x-request-id" not in response.headers
+
+
+class TestLifespan:
+    def test_warmup_failure_does_not_stop_startup(self, make_app, monkeypatch):
+        def _broken(self):
+            raise RuntimeError("no model")
+
+        monkeypatch.setattr(RuleBasedSentimentEngine, "__init__", _broken)
+        with TestClient(make_app(warmup_default_engine=True)) as c:
+            assert c.get("/healthz").status_code == 200
+            assert c.get("/readyz").status_code == 503
+
+    def test_store_stays_open_if_a_job_outlives_shutdown(self, make_app, monkeypatch):
+        closed: list[bool] = []
+        monkeypatch.setattr(JobManager, "shutdown", lambda self: False)
+        monkeypatch.setattr(RunStore, "close", lambda self: closed.append(True))
+        with TestClient(make_app()):
+            pass
+        assert closed == []
+
+
+class TestAppVersion:
+    def test_source_checkout_without_metadata(self, monkeypatch):
+        def _missing(name: str) -> str:
+            raise PackageNotFoundError(name)
+
+        version_module.app_version.cache_clear()
+        monkeypatch.setattr(version_module, "version", _missing)
+        try:
+            assert version_module.app_version() == "0.0.0+unknown"
+        finally:
+            version_module.app_version.cache_clear()

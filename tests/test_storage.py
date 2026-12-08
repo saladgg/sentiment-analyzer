@@ -8,6 +8,7 @@ from __future__ import annotations
 import duckdb
 import pytest
 
+from sentiment_analyzer.storage import runs as runs_module
 from sentiment_analyzer.storage.runs import MIGRATIONS, RunRecord, RunStore
 
 
@@ -123,3 +124,27 @@ class TestMigrations:
         assert old["status"] == "completed"
         assert old["input_sha256"] is None
         assert store.get_records("old") == []
+
+
+class TestStoreEdgeCases:
+    def test_in_memory_store(self):
+        store = RunStore(":memory:")
+        assert store.get_run("missing") is None
+        store.close()
+
+    def test_failed_migration_is_rolled_back(self, tmp_db_path, monkeypatch):
+        def _broken(conn):
+            conn.execute("CREATE TABLE half_done (x INTEGER)")
+            raise RuntimeError("migration failed")
+
+        monkeypatch.setattr(runs_module, "MIGRATIONS", [*MIGRATIONS, _broken])
+        with pytest.raises(RuntimeError, match="migration failed"):
+            RunStore(tmp_db_path)
+
+        monkeypatch.setattr(runs_module, "MIGRATIONS", MIGRATIONS)
+        store = RunStore(tmp_db_path)
+        tables = {row[0] for row in store.conn.execute("SHOW TABLES").fetchall()}
+        assert "half_done" not in tables
+        version = store.conn.execute("SELECT max(version) FROM schema_version").fetchone()
+        assert version == (len(MIGRATIONS),)
+        store.close()
