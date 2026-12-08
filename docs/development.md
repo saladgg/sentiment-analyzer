@@ -63,7 +63,7 @@ make hooks                # optional: pre-commit hooks, see below
 | `make lint`         | `ruff check` and `mypy`.                                                    |
 | `make typecheck`    | `mypy` only.                                                                |
 | `make fix`          | `ruff check --fix`.                                                         |
-| `make test`         | `pytest` with coverage; fails below the coverage threshold. Pass extra pytest arguments with `ARGS`, e.g. `make test ARGS="-k jobs -x"`. |
+| `make test`         | `pytest -v` with coverage; fails below the coverage threshold. Pass extra pytest arguments with `ARGS`, e.g. `make test ARGS="-k jobs -x"`; use `TEST_VERBOSITY=-q` for compact output. |
 | `make check`        | `format-check`, `lint` and `test`: the CI Lint & Test job, locally.         |
 | `make snapshot`     | Regenerate the OpenAPI contract snapshot (see below).                       |
 | `make audit`        | Scan the locked runtime dependencies (all extras) with `pip-audit`.         |

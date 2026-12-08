@@ -16,11 +16,13 @@ SHELL       := bash
 # Variables
 # ----------------------------------------------------------
 
-SOURCE       := sentiment_analyzer
-HOST         ?= 127.0.0.1
-PORT         ?= 8000
+SOURCE         := sentiment_analyzer
+HOST           ?= 127.0.0.1
+PORT           ?= 8000
+# pytest output for `make test`: verbose by default; TEST_VERBOSITY=-q for dots
+TEST_VERBOSITY ?= -v
 # Extra pytest arguments, e.g. `make test ARGS="-k jobs -x"`
-ARGS         ?=
+ARGS           ?=
 
 # Advisories accepted for `make audit`. Each needs a reason and a re-check
 # trigger; see docs/todos/01_general_audit.md (SEC-10).
@@ -111,8 +113,8 @@ fix: ## Auto-fix lint issues
 ##@ Testing
 
 .PHONY: test
-test: ## Run tests with coverage (fails under the pyproject threshold; ARGS=...)
-	uv run pytest $(ARGS)
+test: ## Run tests verbosely with coverage (fails under the threshold; ARGS=...)
+	uv run pytest $(TEST_VERBOSITY) $(ARGS)
 
 .PHONY: check
 check: format-check lint test ## Run the CI checks: format-check, lint, test

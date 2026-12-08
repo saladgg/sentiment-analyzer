@@ -93,7 +93,7 @@ make docker-down
 
 ```bash
 make check         # what CI runs: format-check, lint, test
-make test          # pytest, fails under 100% coverage (ARGS="-k jobs" to filter)
+make test          # verbose pytest, fails under 100% coverage (ARGS="-k jobs" to filter)
 make lint          # ruff + mypy (make typecheck for mypy alone)
 make format        # ruff format
 make audit         # pip-audit on locked dependencies
