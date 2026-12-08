@@ -44,7 +44,7 @@ git clone https://github.com/saladgg/sentiment-analyzer.git
 cd sentiment-analyzer
 make install-dev          # all extras + dev and test groups
 cp .env.example .env      # then edit
-uv run pre-commit install # optional, see below
+make hooks                # optional: pre-commit hooks, see below
 ```
 
 ## Make targets
@@ -57,18 +57,27 @@ uv run pre-commit install # optional, see below
 | `make install-dev`  | All extras plus the `dev` group.                                            |
 | `make install-test` | All extras plus the `test` group.                                           |
 | `make update`       | `uv lock --upgrade`.                                                        |
+| `make hooks`        | `pre-commit install`.                                                       |
 | `make format`       | `ruff format` (writes).                                                     |
 | `make format-check` | `ruff format --check` (no writes; used in CI).                              |
 | `make lint`         | `ruff check` and `mypy`.                                                    |
+| `make typecheck`    | `mypy` only.                                                                |
 | `make fix`          | `ruff check --fix`.                                                         |
-| `make test`         | `pytest` with coverage; fails below the coverage threshold.                 |
+| `make test`         | `pytest` with coverage; fails below the coverage threshold. Pass extra pytest arguments with `ARGS`, e.g. `make test ARGS="-k jobs -x"`. |
+| `make check`        | `format-check`, `lint` and `test`: the CI Lint & Test job, locally.         |
+| `make snapshot`     | Regenerate the OpenAPI contract snapshot (see below).                       |
 | `make audit`        | Scan the locked runtime dependencies (all extras) with `pip-audit`.         |
-| `make run`          | FastAPI dev server on `127.0.0.1:8000` with auto-reload.                    |
+| `make run`          | FastAPI dev server on `127.0.0.1:8000` with auto-reload. Override with `HOST=` / `PORT=`. |
 | `make frontend`     | Streamlit on `:8501` (uses `ASA_API_URL` / `ASA_API_KEY`).                  |
 | `make rag-bootstrap`| Seed the RAG vector store with starter documents. Stop the API first.       |
+| `make docker-build` | Build the `api` and `frontend` images, tagged `:local`.                     |
 | `make docker-up`    | `docker compose up --build -d` (API on `:8000`, UI on `:8501`).             |
 | `make docker-down`  | `docker compose down`.                                                      |
 | `make docker-logs`  | `docker compose logs -f`.                                                   |
+| `make clean`        | Remove tool caches, coverage output and build artifacts (keeps `.venv` and data). |
+
+Recipes run in `bash` with `-eu -o pipefail`, so a failing command anywhere
+in a pipeline fails the target.
 
 ## Running tests
 
@@ -126,7 +135,7 @@ Test files:
 intended change, regenerate the snapshot and commit it:
 
 ```bash
-UPDATE_SNAPSHOTS=1 uv run pytest tests/test_openapi.py
+make snapshot   # UPDATE_SNAPSHOTS=1 uv run pytest tests/test_openapi.py --no-cov
 ```
 
 ## Linting and types
@@ -152,7 +161,7 @@ private keys) and then `ruff format`, `ruff check --fix` and `mypy` through
 `uv run`, so it uses the project's own tool versions. Enable it with:
 
 ```bash
-uv run pre-commit install
+make hooks
 ```
 
 ## Docker
@@ -315,7 +324,7 @@ frontend/
   app.py            Streamlit entrypoint and navigation
   api_client.py     HTTP client
   theme.py          Colours and fallback engine labels
-  pages/            Analyze, Run History, RAG Management
+  pages/            Analyze, Evaluate, Run History, RAG Management
 docs/               This documentation
 .github/            CI, release and Dependabot configuration
 ```

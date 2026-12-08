@@ -59,6 +59,10 @@ make run                # API on http://localhost:8000
 make frontend           # UI on http://localhost:8501 (separate terminal)
 ```
 
+The API reads `.env`; the Streamlit UI does not. If you enable auth, export
+`ASA_API_KEY` (and `ASA_API_URL` if the API is elsewhere) in the shell that
+runs `make frontend`.
+
 Try it:
 
 ```bash
@@ -69,7 +73,7 @@ curl -s -X POST http://localhost:8000/api/v1/analyze \
 
 With the default `ASA_ENVIRONMENT=dev` and no `ASA_API_KEYS`, the API is
 open. Outside `dev` it requires keys and every request must send
-`X-API-Key`; set `ASA_API_KEY` for the frontend to match.
+`X-API-Key`; export `ASA_API_KEY` for the frontend to match.
 
 Interactive API docs (disabled in `prod`): `http://localhost:8000/docs`.
 
@@ -88,10 +92,12 @@ make docker-down
 ### Tests and checks
 
 ```bash
-make test          # pytest, fails under 90% coverage
-make lint          # ruff + mypy
+make check         # what CI runs: format-check, lint, test
+make test          # pytest, fails under 90% coverage (ARGS="-k jobs" to filter)
+make lint          # ruff + mypy (make typecheck for mypy alone)
 make format        # ruff format
 make audit         # pip-audit on locked dependencies
+make hooks         # install the pre-commit hooks
 ```
 
 Run `make help` for all targets.
@@ -105,6 +111,9 @@ deprecated).
 | ----------------------------------------- | ----------------------------------------------- |
 | `POST /analyze`                           | Analyze JSON records or plain text.             |
 | `POST /analyze/csv`, `/analyze/excel`     | Analyze an uploaded file.                       |
+| `POST /jobs/analyze[/csv\|/excel]`        | Same as `/analyze*`, as a background job (`202`). |
+| `GET /jobs`, `GET /jobs/{id}`             | List jobs, poll a job's status and progress.    |
+| `DELETE /jobs/{id}`                       | Cancel a queued job (`409` once it runs).       |
 | `GET /engines`                            | Engines, their status, and input limits.        |
 | `GET /runs`, `GET /runs/{id}`             | Run history and run detail.                     |
 | `GET /runs/{id}/export`                   | Download a run as CSV or JSON.                  |
@@ -113,6 +122,7 @@ deprecated).
 | `POST /evaluation/sentiment`, `/evaluation/engine` | Classification metrics.                |
 | `/rag/documents`, `POST /rag/retrieve`    | Manage and query RAG context documents.         |
 | `GET /healthz`, `GET /readyz`             | Liveness and readiness (no auth, no prefix).    |
+| `GET /metrics`                            | Prometheus metrics (auth applies, no prefix).   |
 
 See the [API reference](docs/api-reference.md) for schemas, examples and
 error codes.
@@ -153,3 +163,9 @@ tests/              # Test suite
 assets/             # Sample data files
 docs/               # Reference documentation
 ```
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow and commit
+conventions, and [SECURITY.md](SECURITY.md) to report a vulnerability.
+Released under the [MIT License](LICENSE).

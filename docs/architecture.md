@@ -96,7 +96,7 @@ offline stub.
 | [analytics/](../sentiment_analyzer/analytics)   | Aggregation, anomaly detection, explanations, time trends, run comparison.                       |
 | [evaluation/](../sentiment_analyzer/evaluation) | Classification metrics (accuracy, per-class precision/recall/F1, macro-F1, confusion matrix).   |
 | [storage/](../sentiment_analyzer/storage)       | DuckDB run persistence with schema migrations.                                                   |
-| [core/](../sentiment_analyzer/core)             | Settings, API-key auth, middleware, error mapping, JSON logging, app version.                    |
+| [core/](../sentiment_analyzer/core)             | Settings, API-key auth (full and read-only), rate limiting, middleware, error mapping, JSON logging, Prometheus metrics, app version. |
 | [scripts/](../sentiment_analyzer/scripts)       | `bootstrap_rag_store`: seeds the vector store with starter documents.                            |
 | [frontend/](../frontend)                        | Streamlit UI. Talks to the API over HTTP via `api_client.py`.                                    |
 
