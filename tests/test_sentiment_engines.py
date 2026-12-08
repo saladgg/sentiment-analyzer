@@ -8,6 +8,8 @@ and ``litellm.completion`` is monkeypatched, so nothing hits the network.
 from __future__ import annotations
 
 import sys
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -204,6 +206,15 @@ class TestHuggingFaceEngine:
         with pytest.raises(EngineUnavailableError, match="'ml' extra"):
             stub_hf_transformer["original"]("any-model", None)
 
+    def test_loader_builds_a_text_classification_pipeline(self, stub_hf_transformer, monkeypatch):
+        fake: Any = SimpleNamespace(pipeline=lambda **kwargs: kwargs)
+        monkeypatch.setitem(sys.modules, "transformers", fake)
+        assert stub_hf_transformer["original"]("m", "rev") == {
+            "task": "text-classification",
+            "model": "m",
+            "revision": "rev",
+        }
+
     def test_config_snapshot(self):
         snap = HuggingFaceSentimentEngine("m", revision="abc").config_snapshot()
         assert snap == {
@@ -375,3 +386,25 @@ class TestEngineRegistry:
         assert described["llm"]["configured"] is False
         assert described["rule_based"]["default"] is True
         assert registry.names == ["rule_based", "hf_transformer", "llm"]
+
+
+class TestEdgeCases:
+    def test_llm_numeric_strings_are_coerced(self):
+        result = parse_llm_output('{"label": "positive", "score": "0.5", "confidence": "0.9"}')
+        assert result.polarity == 0.5
+
+    def test_registry_reuses_an_engine_built_while_waiting_for_the_lock(self, settings):
+        registry = EngineRegistry(settings)
+        built = RuleBasedSentimentEngine()
+
+        class RacingLock:
+            """Another thread builds the engine between the check and the lock."""
+
+            def __enter__(self):
+                registry._engines["rule_based"] = built
+
+            def __exit__(self, *exc):
+                return False
+
+        registry._lock = RacingLock()  # type: ignore[assignment]
+        assert registry.get("rule_based") is built

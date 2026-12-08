@@ -174,6 +174,7 @@ class AnalysisResponse(BaseModel):
 | `RunDetail`, `StoredRecord`              | `GET /runs/{run_id}`                        |
 | `RunComparison`, `ComparisonStats`, `ChangedRecord` | `GET /runs/compare`              |
 | `ABTestResponse`                         | `POST /runs/ab`                             |
+| `Job`, `JobPage`                         | `/jobs/*` (`Job.progress` is derived from `records_done / records_total`) |
 | `RagUploadResponse`, `RagDocument`, `RagDeleteResponse`, `RetrieveRequest`, `RetrieveHit` | `/rag/*` |
 | `AccuracyRequest`, `AccuracyResponse`, `EvaluationReport`, `ClassMetrics`, `ConfusionMatrix` | `POST /evaluation/sentiment` |
 | `EngineEvaluationRequest`, `LabeledText`, `EngineEvaluationResponse` | `POST /evaluation/engine` |
@@ -254,6 +255,7 @@ its own transaction. Migrations are append-only:
 | ------- | ------------------------------- | ------------------------------------------------------------- |
 | 1       | `_m1_initial`                   | `runs` table (original five columns).                         |
 | 2       | `_m2_run_details_and_records`   | New `runs` columns and the `run_records` table.               |
+| 3       | `_m3_jobs`                      | The `jobs` table for background jobs.                         |
 
 Databases created by older versions are upgraded in place; `CREATE ... IF NOT
 EXISTS` and `ADD COLUMN IF NOT EXISTS` make the first migration safe on them.
@@ -311,6 +313,30 @@ CREATE TABLE run_records (
 
 The run row and all its records are written in one transaction. Records are
 read back ordered by `record_id`.
+
+### `jobs`
+
+```sql
+CREATE TABLE jobs (
+    job_id        TEXT PRIMARY KEY,
+    status        TEXT NOT NULL,  -- queued | running | completed | failed | cancelled
+    engine        TEXT,
+    source_type   TEXT,           -- json | csv | excel | text
+    client_id     TEXT,           -- "key:<sha256 prefix>" or "ip:<host>"; never the key itself
+    records_total INTEGER,
+    records_done  INTEGER,        -- progress, persisted at most once a second
+    run_id        TEXT,           -- the run produced, once completed
+    error         TEXT,           -- why a job failed
+    created_at    TIMESTAMP,      -- naive, always UTC
+    started_at    TIMESTAMP,
+    finished_at   TIMESTAMP
+);
+```
+
+Only job metadata is stored; the job's input stays in memory. At startup,
+jobs left `queued` or `running` by a previous process are marked `failed`,
+and finished jobs older than `ASA_JOB_RETENTION_DAYS` are deleted (the runs
+they produced are kept). See [architecture.md](architecture.md#background-jobs).
 
 ### Concurrency
 

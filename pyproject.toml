@@ -150,7 +150,7 @@ testpaths = ["tests"]
 python_files = "test_*.py"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-ra -q --cov=sentiment_analyzer --cov-report=term-missing"
+addopts = "-ra --cov=sentiment_analyzer --cov-report=term-missing"
 filterwarnings = [
     # Upstream: chromadb still uses ``asyncio.iscoroutinefunction``.
     "ignore:'asyncio.iscoroutinefunction' is deprecated:DeprecationWarning:chromadb.*",
@@ -163,7 +163,12 @@ source = ["sentiment_analyzer"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
-fail_under = 90
+fail_under = 100
+# Lines that can't run by design: abstract-method bodies and script guards.
+exclude_also = [
+  "raise NotImplementedError",
+  "if __name__ == .__main__.:",
+]
 
 [tool.mypy]
 strict = false

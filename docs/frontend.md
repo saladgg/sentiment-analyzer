@@ -41,6 +41,7 @@ browser.
 | [frontend/api_client.py](../frontend/api_client.py)         | Thin `requests` wrapper around the API.                      |
 | [frontend/theme.py](../frontend/theme.py)                   | Sentiment colours and fallback engine labels/descriptions.   |
 | [frontend/pages/analyze.py](../frontend/pages/analyze.py)   | Run an analysis and explore the result.                      |
+| [frontend/pages/evaluate.py](../frontend/pages/evaluate.py) | Score an engine against labelled texts.                      |
 | [frontend/pages/history.py](../frontend/pages/history.py)   | Browse, inspect, export and compare past runs.               |
 | [frontend/pages/rag.py](../frontend/pages/rag.py)           | Manage RAG documents and preview retrieval.                  |
 
@@ -122,15 +123,19 @@ Paths are relative to `ASA_API_URL`.
 | Function                                          | Endpoint                          |
 | ------------------------------------------------- | --------------------------------- |
 | `list_engines()`                                  | `GET /engines`                    |
-| `analyze_json(data, engine, source_type=..., text_fields=..., timestamp_field=..., granularity=...)` | `POST /analyze` |
-| `analyze_csv(file, engine, **options)`            | `POST /analyze/csv`               |
-| `analyze_excel(file, engine, **options)`          | `POST /analyze/excel`             |
+| `analyze_json(data, engine, source_type=..., text_fields=..., timestamp_field=..., granularity=..., use_rag=..., path=...)` | `POST /analyze`, or `path`: `/jobs/analyze`, `/runs/ab` |
+| `analyze_csv(file, engine, background=False, **options)` | `POST /analyze/csv` (`/jobs/analyze/csv` when `background`) |
+| `analyze_excel(file, engine, background=False, **options)` | `POST /analyze/excel` (`/jobs/analyze/excel` when `background`) |
+| `get_job(job_id)`                                 | `GET /jobs/{job_id}`              |
+| `list_jobs(limit, status)`                        | `GET /jobs`                       |
+| `cancel_job(job_id)`                              | `DELETE /jobs/{job_id}`           |
+| `evaluate_engine(items, engine)`                  | `POST /evaluation/engine`         |
 | `list_runs(limit, offset)`                        | `GET /runs`                       |
 | `get_run(run_id, records_limit, records_offset)`  | `GET /runs/{run_id}`              |
 | `export_run(run_id, fmt)`                         | `GET /runs/{run_id}/export`       |
 | `compare_runs(base_run_id, rag_run_id)`           | `GET /runs/compare`               |
 | `upload_rag_document(file, namespace)`            | `POST /rag/documents`             |
-| `list_rag_documents()`                            | `GET /rag/documents`              |
+| `list_rag_documents(namespace)`                   | `GET /rag/documents`              |
 | `delete_rag_document(document_id)`                | `DELETE /rag/documents/{id}`      |
 | `rag_retrieve(query, top_k, namespace)`           | `POST /rag/retrieve`              |
 

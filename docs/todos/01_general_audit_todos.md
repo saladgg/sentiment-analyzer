@@ -6,7 +6,7 @@ match that file.
 
 > **Status (2026-11-25): all items shipped.** Tiers 0–6 landed in PR #1
 > (`v1.1.0`). Tier 7 and the remaining partial items (SEC-1 read-only
-> keys, QUAL-5, ARCH-3, OPS-4 `/metrics`) are on branch `audit-tier7`.
+> keys, QUAL-5, ARCH-3, OPS-4 `/metrics`) shipped in PR #8 (`v1.2.0`).
 > Totals: 320+ tests, ~98% coverage with a 90% gate; ruff and mypy
 > (`disallow_untyped_defs` for the package) are clean.
 >
